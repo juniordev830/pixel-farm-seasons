@@ -3,7 +3,21 @@ const KEY="pixel-farm-seasons-v1",names=["🌸 Primavera","☀️ Verão","🍂 
 const empty=()=>({growth:0,watered:false,planted:false});
 const initial=()=>({day:1,coins:20,harvest:0,selected:0,plots:Array.from({length:16},empty)});
 function valid(s){return s&&Number.isInteger(s.day)&&s.day>0&&Number.isFinite(s.coins)&&s.coins>=0&&Number.isInteger(s.harvest)&&Array.isArray(s.plots)&&s.plots.length===16&&s.plots.every(p=>typeof p.planted==="boolean"&&typeof p.watered==="boolean"&&Number.isInteger(p.growth)&&p.growth>=0&&p.growth<=2)}
-let state;try{const saved=JSON.parse(localStorage.getItem(KEY));state=valid(saved)?saved:initial()}catch{state=initial()}
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (!valid(saved)) return initial();
+    // The selected plot is a UI preference, not part of the farm's progress.
+    const selected = saved.selected;
+    if (!Number.isInteger(selected) || selected < 0 || selected >= saved.plots.length) {
+      saved.selected = 0;
+    }
+    return saved;
+  } catch {
+    return initial();
+  }
+}
+let state = loadState();
 const el=id=>document.getElementById(id);const note=t=>{el("message").textContent=t};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 function render(){el("season").textContent=names[Math.floor((state.day-1)/7)%4];el("day").textContent="📅 Dia "+state.day;el("coins").textContent="🪙 "+state.coins+" moedas";el("seeds").textContent="🌱 Sementes: ilimitadas";el("harvest").textContent="🧺 Colheitas: "+state.harvest;el("farm").replaceChildren(...state.plots.map((p,i)=>{const b=document.createElement("button");b.className="plot"+(i===state.selected?" selected":"");b.textContent=!p.planted?"🟫":p.growth===2?"🥕":p.growth===1?"🌿":"🌱";b.setAttribute("aria-label","Terreno "+(i+1)+(p.planted?", plantado":", vazio"));b.setAttribute("aria-pressed",String(i===state.selected));b.onclick=()=>{state.selected=i;render();note("Terreno "+(i+1)+" selecionado.")};return b}));save()}
