@@ -60,3 +60,20 @@ test('a valid selected plot still survives reload', () => {
   assert.equal(game.snapshot().plots[4].growth, 2);
   assert.equal(game.snapshot().day, 10);
 });
+
+test('selecting a plot and updating crops retains the same focusable controls', () => {
+  const game = boot(sample({ selected: 0 }));
+  const farm = game.get('farm');
+  const buttons = [...farm.children];
+  buttons[1].onclick();
+  assert.equal(farm.children[1], buttons[1]);
+  assert.equal(buttons[0].attributes['aria-pressed'], 'false');
+  assert.equal(buttons[1].attributes['aria-pressed'], 'true');
+  game.get('plant').onclick();
+  game.get('water').onclick();
+  game.get('next').onclick();
+  assert.equal(farm.children[1], buttons[1]);
+  assert.equal(buttons[1].textContent, '🌿');
+  assert.match(buttons[1].attributes['aria-label'], /plantado/);
+  assert.equal(game.snapshot().selected, 1);
+});
