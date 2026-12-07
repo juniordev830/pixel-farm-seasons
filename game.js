@@ -20,7 +20,34 @@ function loadState() {
 let state = loadState();
 const el=id=>document.getElementById(id);const note=t=>{el("message").textContent=t};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
-function render(){el("season").textContent=names[Math.floor((state.day-1)/7)%4];el("day").textContent="📅 Dia "+state.day;el("coins").textContent="🪙 "+state.coins+" moedas";el("seeds").textContent="🌱 Sementes: ilimitadas";el("harvest").textContent="🧺 Colheitas: "+state.harvest;el("farm").replaceChildren(...state.plots.map((p,i)=>{const b=document.createElement("button");b.className="plot"+(i===state.selected?" selected":"");b.textContent=!p.planted?"🟫":p.growth===2?"🥕":p.growth===1?"🌿":"🌱";b.setAttribute("aria-label","Terreno "+(i+1)+(p.planted?", plantado":", vazio"));b.setAttribute("aria-pressed",String(i===state.selected));b.onclick=()=>{state.selected=i;render();note("Terreno "+(i+1)+" selecionado.")};return b}));save()}
+// Keep the controls mounted when their state changes so keyboard focus survives.
+const plotButtons = state.plots.map((_, i) => {
+  const button = document.createElement("button");
+  button.onclick = () => {
+    state.selected = i;
+    render();
+    note("Terreno " + (i + 1) + " selecionado.");
+  };
+  return button;
+});
+el("farm").replaceChildren(...plotButtons);
+
+function render() {
+  el("season").textContent = names[Math.floor((state.day - 1) / 7) % 4];
+  el("day").textContent = "📅 Dia " + state.day;
+  el("coins").textContent = "🪙 " + state.coins + " moedas";
+  el("seeds").textContent = "🌱 Sementes: ilimitadas";
+  el("harvest").textContent = "🧺 Colheitas: " + state.harvest;
+  state.plots.forEach((plot, i) => {
+    const button = plotButtons[i];
+    const selected = i === state.selected;
+    button.className = selected ? "plot selected" : "plot";
+    button.textContent = !plot.planted ? "🟫" : plot.growth === 2 ? "🥕" : plot.growth === 1 ? "🌿" : "🌱";
+    button.setAttribute("aria-label", "Terreno " + (i + 1) + (plot.planted ? ", plantado" : ", vazio"));
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  save();
+}
 el("plant").onclick=()=>{const p=state.plots[state.selected];if(p.planted)return note("Este terreno já tem uma planta.");if(state.coins<2)return note("Você precisa de 2 moedas para plantar.");state.coins-=2;state.plots[state.selected]={planted:true,growth:0,watered:false};note("Semente plantada! Regue para crescer.");render()};
 el("water").onclick=()=>{const p=state.plots[state.selected];if(!p.planted)return note("Plante antes de regar.");if(p.growth===2)return note("Sua planta está pronta para colher.");p.watered=true;note("Terreno regado! Avance um dia.");render()};
 el("collect").onclick=()=>{const p=state.plots[state.selected];if(!p.planted||p.growth<2)return note("Esta planta ainda não está pronta.");state.coins+=6;state.harvest++;state.plots[state.selected]=empty();note("Colheita concluída! +6 moedas.");render()};
