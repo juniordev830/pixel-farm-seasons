@@ -184,3 +184,38 @@ test('crops mature across two watered days and harvest survives reload', () => {
   assert.equal(reloaded.snapshot().day, 3);
   assert.equal(reloaded.get('farm').children[0].textContent, '🟫');
 });
+
+test('plot labels and selected detail expose real crop stage and watering status', () => {
+  const storage = new Map();
+  const game = boot(null, { storage });
+  const plot = game.get('farm').children[0];
+  assert.equal(game.get('plot-status').textContent, 'Terreno 1: vazio');
+  game.get('plant').onclick();
+  assert.equal(plot.attributes['aria-label'], 'Terreno 1, plantado, 0 de 2 dias, precisa de água');
+  game.get('water').onclick();
+  assert.equal(plot.attributes['aria-label'], 'Terreno 1, plantado, 0 de 2 dias, regado');
+  assert.match(plot.className, /\bwatered\b/);
+  assert.equal(game.get('plot-status').textContent, 'Terreno 1: plantado, 0 de 2 dias, regado');
+  const reloaded = boot(null, { storage });
+  assert.equal(reloaded.get('plot-status').textContent, 'Terreno 1: plantado, 0 de 2 dias, regado');
+  game.get('next').onclick();
+  assert.equal(plot.attributes['aria-label'], 'Terreno 1, plantado, 1 de 2 dias, precisa de água');
+  assert.doesNotMatch(plot.className, /\bwatered\b/);
+  game.get('water').onclick();
+  game.get('next').onclick();
+  assert.equal(game.get('plot-status').textContent, 'Terreno 1: pronto para colher');
+  assert.equal(plot.attributes['aria-label'], 'Terreno 1, pronto para colher');
+  game.get('collect').onclick();
+  assert.equal(game.get('plot-status').textContent, 'Terreno 1: vazio');
+});
+
+test('a failed watering does not present a falsely watered plot', () => {
+  const saved = sample({ selected: 0 });
+  saved.plots[0] = { planted: true, watered: false, growth: 0 };
+  const game = boot(saved, { failWrite: true });
+  const prior = game.raw();
+  game.get('water').onclick();
+  assert.equal(game.raw(), prior);
+  assert.equal(game.get('plot-status').textContent, 'Terreno 1: plantado, 0 de 2 dias, precisa de água');
+  assert.doesNotMatch(game.get('farm').children[0].className, /\bwatered\b/);
+});

@@ -7,6 +7,7 @@ Ao selecionar um terreno pelo teclado, a grade deve continuar navegável sem vol
 - Enter ou Espaço em um terreno seleciona o botão, atualiza seu `aria-pressed` e mantém o foco nele.
 - Pressionar Tab em seguida foca o terreno seguinte na ordem existente.
 - Plantar, regar, avançar o dia e colher continuam atualizando o estado visual e o salvamento, sem recriar os 16 botões.
+- O nome acessível de cada terreno distingue vazio, plantado com 0 ou 1 dia de crescimento, regado ou seco, e pronto para colher. Um selo visual de confirmação identifica os terrenos regados sem depender da cor, e o detalhe textual exibe o estado do terreno selecionado. A interface não mostra rega concluída se a gravação falhar.
 - O formato do salvamento e o jogo Godot não mudam.
 
 ## Proteção do progresso local
@@ -23,7 +24,7 @@ node --test tests/web-save.test.cjs
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Em sessão de teste isolada (origem local sem uma partida pessoal), abra `/tests/web-browser.html`. O teste usa um iframe e dados fictícios, valida recuperação, reinício, ciclo completo de cultivo, foco, recarga e detecção de uma aba desatualizada. Ele recusa iniciar se a origem já contém uma partida; o CI executa o navegador em origem descartável.
+Em sessão de teste isolada (origem local sem uma partida pessoal), abra `/tests/web-browser.html`. O teste usa um iframe e dados fictícios, valida recuperação, reinício, ciclo completo de cultivo, foco, estado visual e acessível da rega, recarga, layout a 375 e 320 px e detecção de uma aba desatualizada. Ele recusa iniciar se a origem já contém uma partida; o CI executa o navegador em origem descartável.
 
 Para executar a mesma verificação automatizada do CI, instale Node.js 22 e Chrome, depois execute na raiz:
 

@@ -47,10 +47,17 @@
     plot.click();
     check(plot === buttons(frame)[4] && doc.activeElement === plot, "plot focus lost");
     click(frame, "plant");
+    check(doc.querySelector("#plot-status").textContent.includes("precisa de água"), "missing dry plot detail");
+    click(frame, "water");
+    check(plot.classList.contains("watered"), "missing visual watered badge");
+    check(frame.contentWindow.getComputedStyle(plot, "::after").content.includes("✓"), "missing check mark");
+    check(plot.getAttribute("aria-label").includes("regado"), "missing accessible watered state");
+    check(doc.querySelector("#plot-status").textContent.includes("regado"), "missing watered detail");
+    click(frame, "next");
+    check(!plot.classList.contains("watered"), "watered badge remained next day");
     click(frame, "water");
     click(frame, "next");
-    click(frame, "water");
-    click(frame, "next");
+    check(doc.querySelector("#plot-status").textContent.includes("pronto para colher"), "missing ready state");
     click(frame, "collect");
     check(save().day === 3 && save().coins === 24 && save().harvest === 1, "farm flow mismatch");
     const current = localStorage.getItem(key);
@@ -62,6 +69,9 @@
     frame = await openGame();
     check(frame.contentDocument.querySelector("#harvest").textContent.includes("1"), "reload lost harvest");
     check(frame.contentDocument.documentElement.scrollWidth === 375, "horizontal overflow");
+    frame.width = "320";
+    await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
+    check(frame.contentDocument.documentElement.scrollWidth === 320, "horizontal overflow at 320px");
     document.body.dataset.result = "passed";
     document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, foco, recarga e aba desatualizada";
   } catch (error) {
