@@ -24,3 +24,12 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
 Em sessão de teste isolada (origem local sem uma partida pessoal), abra `/tests/web-browser.html`. O teste usa um iframe e dados fictícios, valida recuperação, reinício, ciclo completo de cultivo, foco, recarga e detecção de uma aba desatualizada. Ele recusa iniciar se a origem já contém uma partida; o CI executa o navegador em origem descartável.
+
+Para executar a mesma verificação automatizada do CI, instale Node.js 22 e Chrome, depois execute na raiz:
+
+```sh
+npm ci --prefix tests/browser-runner --ignore-scripts
+npm test --prefix tests/browser-runner
+```
+
+O executor usa Playwright Core com versão e integridade fixadas, servidor loopback com porta efêmera e contexto descartável. Aguarda o resultado explícito do teste por até 20 segundos e imprime falhas; não depende da velocidade de renderização nem do relógio virtual do navegador. `CHROME_PATH` permite indicar outro executável Chromium local.
