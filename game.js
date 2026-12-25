@@ -100,6 +100,12 @@ const plotButtons = state.plots.map((_, i) => {
 });
 el("farm").replaceChildren(...plotButtons);
 
+function plotStatus(plot) {
+  if (!plot.planted) return "vazio";
+  if (plot.growth === 2) return "pronto para colher";
+  return "plantado, " + plot.growth + " de 2 dias, " + (plot.watered ? "regado" : "precisa de água");
+}
+
 function render() {
   el("save-warning").hidden = !damaged && !unreadable;
   el("save-warning").textContent = unreadable
@@ -113,13 +119,15 @@ function render() {
   el("coins").textContent = "🪙 " + state.coins + " moedas";
   el("seeds").textContent = "🌱 Sementes: ilimitadas";
   el("harvest").textContent = "🧺 Colheitas: " + state.harvest;
+  el("plot-status").textContent = blocked ? "Progresso indisponível." :
+    "Terreno " + (state.selected + 1) + ": " + plotStatus(state.plots[state.selected]);
   state.plots.forEach((plot, i) => {
     const button = plotButtons[i];
     const selected = i === state.selected;
     button.disabled = blocked;
-    button.className = selected ? "plot selected" : "plot";
+    button.className = "plot" + (selected ? " selected" : "") + (plot.watered ? " watered" : "");
     button.textContent = !plot.planted ? "🟫" : plot.growth === 2 ? "🥕" : plot.growth === 1 ? "🌿" : "🌱";
-    button.setAttribute("aria-label", "Terreno " + (i + 1) + (plot.planted ? ", plantado" : ", vazio"));
+    button.setAttribute("aria-label", "Terreno " + (i + 1) + ", " + plotStatus(plot));
     button.setAttribute("aria-pressed", String(selected));
   });
 }
