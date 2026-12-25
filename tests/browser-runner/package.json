@@ -1,0 +1,11 @@
+{
+  "name": "pixel-farm-browser-regressions",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}

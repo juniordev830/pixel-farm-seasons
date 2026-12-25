@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Pixel Farm Seasons browser regression</title>
+<body data-result="pending">
+<p id="result">Aguardando teste</p>
+<script>
+(async () => {
+  const key = "pixel-farm-seasons-v1";
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  function openGame() {
+    return new Promise((resolve, reject) => {
+      const frame = document.createElement("iframe");
+      frame.width = "375";
+      frame.height = "800";
+      frame.onload = () => resolve(frame);
+      frame.onerror = reject;
+      frame.src = "../index.html";
+      document.body.append(frame);
+    });
+  }
+  const buttons = frame => frame.contentDocument.querySelectorAll("#farm button");
+  const click = (frame, id) => frame.contentDocument.getElementById(id).click();
+  const save = () => JSON.parse(localStorage.getItem(key));
+  const raw = '{"day":1,"plots":[null]}';
+  let frame;
+  let ownsFixture = false;
+  try {
+    check(localStorage.getItem(key) === null, "test requires an origin without saved progress");
+    localStorage.setItem(key, raw);
+    ownsFixture = true;
+    frame = await openGame();
+    const doc = frame.contentDocument;
+    check(localStorage.getItem(key) === raw, "invalid save overwritten at launch");
+    check(!doc.querySelector("#save-warning").hidden, "missing invalid-save warning");
+    check(doc.querySelector("#plant").disabled, "invalid-save mutation enabled");
+    frame.contentWindow.confirm = () => false;
+    click(frame, "reset");
+    check(localStorage.getItem(key) === raw, "rejected reset changed save");
+    frame.contentWindow.confirm = () => true;
+    click(frame, "reset");
+    check(save().day === 1 && doc.querySelector("#save-warning").hidden, "confirmed reset failed");
+
+    const plot = buttons(frame)[4];
+    const stale = await openGame();
+    plot.focus();
+    plot.click();
+    check(plot === buttons(frame)[4] && doc.activeElement === plot, "plot focus lost");
+    click(frame, "plant");
+    click(frame, "water");
+    click(frame, "next");
+    click(frame, "water");
+    click(frame, "next");
+    click(frame, "collect");
+    check(save().day === 3 && save().coins === 24 && save().harvest === 1, "farm flow mismatch");
+    const current = localStorage.getItem(key);
+    click(stale, "next");
+    check(localStorage.getItem(key) === current, "stale tab overwrote progress");
+    check(stale.contentDocument.querySelector("#message").textContent.includes("Recarregue"), "missing stale warning");
+    stale.remove();
+    frame.remove();
+    frame = await openGame();
+    check(frame.contentDocument.querySelector("#harvest").textContent.includes("1"), "reload lost harvest");
+    check(frame.contentDocument.documentElement.scrollWidth === 375, "horizontal overflow");
+    document.body.dataset.result = "passed";
+    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, foco, recarga e aba desatualizada";
+  } catch (error) {
+    document.body.dataset.result = "failed";
+    document.querySelector("#result").textContent = "FAIL: " + error.message;
+  } finally {
+    if (ownsFixture) localStorage.removeItem(key);
+    frame?.remove();
+  }
+})();
+</script>
+</body>
+</html>

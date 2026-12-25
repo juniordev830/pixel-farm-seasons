@@ -1,38 +1,113 @@
 "use strict";
-const KEY="pixel-farm-seasons-v1",names=["🌸 Primavera","☀️ Verão","🍂 Outono","❄️ Inverno"];
-const empty=()=>({growth:0,watered:false,planted:false});
-const initial=()=>({day:1,coins:20,harvest:0,selected:0,plots:Array.from({length:16},empty)});
-function valid(s){return s&&Number.isInteger(s.day)&&s.day>0&&Number.isFinite(s.coins)&&s.coins>=0&&Number.isInteger(s.harvest)&&Array.isArray(s.plots)&&s.plots.length===16&&s.plots.every(p=>typeof p.planted==="boolean"&&typeof p.watered==="boolean"&&Number.isInteger(p.growth)&&p.growth>=0&&p.growth<=2)}
+const KEY = "pixel-farm-seasons-v1";
+const names = ["🌸 Primavera", "☀️ Verão", "🍂 Outono", "❄️ Inverno"];
+const empty = () => ({ growth: 0, watered: false, planted: false });
+const initial = () => ({ day: 1, coins: 20, harvest: 0, selected: 0, plots: Array.from({ length: 16 }, empty) });
+const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
+
+function validProgress(s) {
+  return s && typeof s === "object" && !Array.isArray(s) &&
+    nonnegative(s.day) && s.day > 0 && nonnegative(s.coins) && nonnegative(s.harvest) &&
+    Array.isArray(s.plots) && s.plots.length === 16 && s.plots.every(p =>
+      p && typeof p === "object" && !Array.isArray(p) &&
+      typeof p.planted === "boolean" && typeof p.watered === "boolean" &&
+      Number.isInteger(p.growth) && p.growth >= 0 && p.growth <= 2 &&
+      (p.planted || (p.growth === 0 && !p.watered)) &&
+      (p.growth !== 2 || !p.watered));
+}
+
+const el = id => document.getElementById(id);
+const note = text => { el("message").textContent = text; };
+let storedRaw;
+let damaged = false;
+let unreadable = false;
+let selectionRepair = false;
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    if (!valid(saved)) return initial();
-    // The selected plot is a UI preference, not part of the farm's progress.
-    const selected = saved.selected;
-    if (!Number.isInteger(selected) || selected < 0 || selected >= saved.plots.length) {
+    storedRaw = localStorage.getItem(KEY);
+  } catch {
+    unreadable = true;
+    return initial();
+  }
+  if (storedRaw === null) return initial();
+  try {
+    const saved = JSON.parse(storedRaw);
+    if (!validProgress(saved)) throw new Error("invalid progress");
+    // Selection is a UI preference; repair an absent or out-of-range value.
+    if (!Number.isInteger(saved.selected) || saved.selected < 0 || saved.selected >= saved.plots.length) {
       saved.selected = 0;
+      selectionRepair = true;
     }
     return saved;
   } catch {
+    damaged = true;
     return initial();
   }
 }
+
 let state = loadState();
-const el=id=>document.getElementById(id);const note=t=>{el("message").textContent=t};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+
+// Persist before changing the visible game. The previous raw snapshot is
+// compared to detect progress already saved by another tab. This is not a
+// multi-tab transaction; use one active tab to play.
+function persist(candidate, replacing = false) {
+  if (unreadable) {
+    note("Armazenamento indisponível. Recarregue antes de jogar.");
+    return false;
+  }
+  if (damaged && !replacing) {
+    note("A partida salva está inválida. Reinicie somente se desejar substituí-la.");
+    return false;
+  }
+  if (!validProgress(candidate)) {
+    note("Limite de progresso atingido; a partida foi preservada.");
+    return false;
+  }
+  const next = JSON.stringify(candidate);
+  try {
+    if (localStorage.getItem(KEY) !== storedRaw) {
+      note("A partida mudou em outra aba. Recarregue a página.");
+      return false;
+    }
+    localStorage.setItem(KEY, next);
+  } catch {
+    note("Não foi possível salvar. A última partida foi preservada.");
+    return false;
+  }
+  storedRaw = next;
+  state = candidate;
+  damaged = false;
+  return true;
+}
+
+function change(apply) {
+  const candidate = JSON.parse(JSON.stringify(state));
+  const message = apply(candidate);
+  if (persist(candidate)) {
+    render();
+    note(message);
+  }
+}
+
 // Keep the controls mounted when their state changes so keyboard focus survives.
 const plotButtons = state.plots.map((_, i) => {
   const button = document.createElement("button");
-  button.onclick = () => {
-    state.selected = i;
-    render();
-    note("Terreno " + (i + 1) + " selecionado.");
-  };
+  button.onclick = () => change(candidate => {
+    candidate.selected = i;
+    return "Terreno " + (i + 1) + " selecionado.";
+  });
   return button;
 });
 el("farm").replaceChildren(...plotButtons);
 
 function render() {
+  el("save-warning").hidden = !damaged && !unreadable;
+  el("save-warning").textContent = unreadable
+    ? "O armazenamento está indisponível. Recarregue antes de jogar."
+    : "A partida salva está inválida. Ela foi preservada. Reiniciar substitui o salvamento anterior somente após confirmação.";
+  const blocked = damaged || unreadable;
+  for (const id of ["plant", "water", "collect", "next"]) el(id).disabled = blocked;
+  el("reset").disabled = unreadable;
   el("season").textContent = names[Math.floor((state.day - 1) / 7) % 4];
   el("day").textContent = "📅 Dia " + state.day;
   el("coins").textContent = "🪙 " + state.coins + " moedas";
@@ -41,16 +116,58 @@ function render() {
   state.plots.forEach((plot, i) => {
     const button = plotButtons[i];
     const selected = i === state.selected;
+    button.disabled = blocked;
     button.className = selected ? "plot selected" : "plot";
     button.textContent = !plot.planted ? "🟫" : plot.growth === 2 ? "🥕" : plot.growth === 1 ? "🌿" : "🌱";
     button.setAttribute("aria-label", "Terreno " + (i + 1) + (plot.planted ? ", plantado" : ", vazio"));
     button.setAttribute("aria-pressed", String(selected));
   });
-  save();
 }
-el("plant").onclick=()=>{const p=state.plots[state.selected];if(p.planted)return note("Este terreno já tem uma planta.");if(state.coins<2)return note("Você precisa de 2 moedas para plantar.");state.coins-=2;state.plots[state.selected]={planted:true,growth:0,watered:false};note("Semente plantada! Regue para crescer.");render()};
-el("water").onclick=()=>{const p=state.plots[state.selected];if(!p.planted)return note("Plante antes de regar.");if(p.growth===2)return note("Sua planta está pronta para colher.");p.watered=true;note("Terreno regado! Avance um dia.");render()};
-el("collect").onclick=()=>{const p=state.plots[state.selected];if(!p.planted||p.growth<2)return note("Esta planta ainda não está pronta.");state.coins+=6;state.harvest++;state.plots[state.selected]=empty();note("Colheita concluída! +6 moedas.");render()};
-el("next").onclick=()=>{for(const p of state.plots){if(p.planted&&p.watered&&p.growth<2)p.growth++;p.watered=false}state.day++;note("Um novo dia começou!");render()};
-el("reset").onclick=()=>{if(confirm("Reiniciar toda a fazenda?")){state=initial();note("Fazenda reiniciada.");render()}};
-render();note("Selecione um terreno para começar!");
+
+el("plant").onclick = () => {
+  if (state.plots[state.selected].planted) return note("Este terreno já tem uma planta.");
+  if (state.coins < 2) return note("Você precisa de 2 moedas para plantar.");
+  change(candidate => {
+    candidate.coins -= 2;
+    candidate.plots[candidate.selected] = { planted: true, growth: 0, watered: false };
+    return "Semente plantada! Regue para crescer.";
+  });
+};
+el("water").onclick = () => {
+  const p = state.plots[state.selected];
+  if (!p.planted) return note("Plante antes de regar.");
+  if (p.growth === 2) return note("Sua planta está pronta para colher.");
+  change(candidate => {
+    candidate.plots[candidate.selected].watered = true;
+    return "Terreno regado! Avance um dia.";
+  });
+};
+el("collect").onclick = () => {
+  const p = state.plots[state.selected];
+  if (!p.planted || p.growth < 2) return note("Esta planta ainda não está pronta.");
+  change(candidate => {
+    candidate.coins += 6;
+    candidate.harvest++;
+    candidate.plots[candidate.selected] = empty();
+    return "Colheita concluída! +6 moedas.";
+  });
+};
+el("next").onclick = () => {
+  change(candidate => {
+    for (const p of candidate.plots) {
+      if (p.planted && p.watered && p.growth < 2) p.growth++;
+      p.watered = false;
+    }
+    candidate.day++;
+    return "Um novo dia começou!";
+  });
+};
+el("reset").onclick = () => {
+  if (confirm("Reiniciar toda a fazenda? O salvamento anterior será substituído.") && persist(initial(), true)) {
+    render();
+    note("Fazenda reiniciada.");
+  }
+};
+render();
+if (!damaged && !unreadable) note("Selecione um terreno para começar!");
+if (selectionRepair) persist(state);

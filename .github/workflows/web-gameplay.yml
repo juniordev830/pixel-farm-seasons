@@ -3,10 +3,10 @@ name: Web gameplay regressions
 on:
   pull_request:
     branches: [main]
-    paths: [game.js, index.html, tests/web-save.test.cjs, .github/workflows/web-gameplay.yml]
+    paths: [game.js, index.html, style.css, tests/web-save.test.cjs, tests/web-browser.html, "tests/browser-runner/**", .github/workflows/web-gameplay.yml]
   push:
     branches: [main]
-    paths: [game.js, index.html, tests/web-save.test.cjs, .github/workflows/web-gameplay.yml]
+    paths: [game.js, index.html, style.css, tests/web-save.test.cjs, tests/web-browser.html, "tests/browser-runner/**", .github/workflows/web-gameplay.yml]
 
 permissions:
   contents: read
@@ -24,3 +24,7 @@ jobs:
           node-version: '22'
       - run: node --check game.js
       - run: node --test tests/web-save.test.cjs
+      - name: Install locked browser test dependency
+        run: npm ci --prefix tests/browser-runner --ignore-scripts --no-audit --no-fund
+      - name: Test actual browser recovery and farm cycle
+        run: npm test --prefix tests/browser-runner

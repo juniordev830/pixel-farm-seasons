@@ -62,9 +62,58 @@ Você começa perto da **placa de objetivos**. A campanha introduz o ciclo compl
 
 O projeto é procedural e usa meshes low-poly temporários, reduzindo dependências de assets externos.
 
+## Mapa da arquitetura
+
+```mermaid
+flowchart TD
+    subgraph Web["PROTÓTIPO WEB 2D · navegador"]
+        UI["index.html · botões e foco"]
+        Game["game.js · cultivo, relógio e moedas"]
+        Store[("localStorage · v1")]
+        UI -->|"comandos"| Game
+        Game -->|"validação e gravação"| Store
+        Store -->|"snapshot local"| Game
+    end
+    subgraph Engine["JOGO 3D · Godot"]
+        Menu["main_menu.gd · iniciar e continuar"]
+        World["farm_world.gd · cena rural"]
+        Rules["life_sim / farming_system / rural_time"]
+        Save["save_store.gd · temporário e recuperação"]
+        Local[("user:// · save local")]
+        Menu -->|"abre cena"| World
+        World -->|"rotina e agricultura"| Rules
+        World -->|"salvamento"| Save
+        Save --> Local
+        Local -->|"inspeção"| Menu
+    end
+    subgraph Python["MODELOS PYTHON INDEPENDENTES"]
+        Logic["gameplay/ · necessidades e iluminação"]
+        Tests["unittest"]
+        Tests --> Logic
+    end
+    classDef web fill:#e6f4ea,stroke:#42815c,color:#123f2b
+    classDef engine fill:#deebfa,stroke:#486ea0,color:#182f50
+    classDef py fill:#fff1d7,stroke:#916c32,color:#543a10
+    class UI,Game,Store web
+    class Menu,World,Rules,Save,Local engine
+    class Logic,Tests py
+```
+
+Os três ambientes são independentes. O protótipo web não carrega o save do Godot; os modelos Python testam regras isoladas e não controlam a cena 3D. Consulte [arquitetura](docs/ARQUITETURA.md) e [regressões web](docs/SPEC_FOCO_TERRENOS_WEB.md).
+
+## Protótipo web 2D: progresso local
+
+Para jogar em um servidor local, execute `python3 -m http.server 8080 --bind 127.0.0.1` na raiz e abra `http://127.0.0.1:8080/index.html`. Use um navegador com armazenamento local disponível. O protótipo não exige conta nem envia dados ao servidor.
+
+- Se a partida não puder ser lida ou for incompatível, a interface bloqueia ações de jogo e informa a situação sem substituir automaticamente o valor salvo.
+- Reiniciar exige confirmação explícita; uma seleção de terreno ausente em uma partida válida continua sendo reparada sem perder o progresso.
+- Uma falha de gravação mantém o estado anterior tanto na tela quanto no armazenamento. Se outra aba já tiver alterado o save, recarregue antes de continuar; a comparação de snapshots detecta alterações anteriores, mas não é uma transação distribuída. Use uma única aba ativa.
+
+O jogo 3D utiliza outro formato de save e não compartilha estes dados.
+
 ## ✅ Testes e manutenção
 
-Os testes automáticos em `.github/workflows/godot-life-sim.yml` cobrem importação, plantio, relógio, visual, HUD, personagem, saciedade, experiência, campanha, direção do Fusca, menu, recuperação de salvamento e inicialização headless. A compilação Windows é gerada por `.github/workflows/godot-export-windows.yml`. O CI **não substitui** testes com teclado/mouse, FPS, colisões e inspeção visual no Windows real.
+Os testes automáticos em `.github/workflows/godot-life-sim.yml` cobrem importação, plantio, relógio, visual, HUD, personagem, saciedade, experiência, campanha, direção do Fusca, menu, recuperação de salvamento e inicialização headless. A compilação Windows é gerada por `.github/workflows/godot-export-windows.yml`. O CI **não substitui** testes com teclado/mouse, FPS, colisões e inspeção visual no Windows real. O workflow web executa os testes Node.js e uma sessão Chromium em loopback, sem depender do Godot. Os filtros de caminho acionam somente os workflows afetados; uma mudança documental ou exclusão de mídia não referenciada pode não gerar uma execução.
 
 A RC1 3D foi integrada à `main` pelo PR #23. As novas melhorias seguem em branch separada com validação por GitHub Actions; as branches históricas permanecem preservadas.
 
