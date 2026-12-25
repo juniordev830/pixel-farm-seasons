@@ -6,9 +6,10 @@ const { runInNewContext } = require('node:vm');
 const source = readFileSync(new URL('../game.js', require('node:url').pathToFileURL(__filename)), 'utf8');
 const key = 'pixel-farm-seasons-v1';
 
-function boot(value) {
+function boot(value, options = {}) {
   const elements = new Map();
-  const storage = new Map([[key, JSON.stringify(value)]]);
+  const storage = options.storage ?? new Map([[key, options.raw ?? JSON.stringify(value)]]);
+  let writes = 0;
   function element() {
     return {
       attributes: {},
@@ -22,9 +23,20 @@ function boot(value) {
   }
   runInNewContext(source, {
     document: { getElementById: get, createElement: element },
-    localStorage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) }
+    localStorage: {
+      getItem: (k) => {
+        if (options.failRead) throw new Error('blocked');
+        return storage.get(k) ?? null;
+      },
+      setItem: (k, v) => {
+        writes++;
+        if (options.failWrite) throw new Error('quota');
+        storage.set(k, v);
+      }
+    },
+    confirm: () => options.confirmReset ?? false
   });
-  return { get, snapshot: () => JSON.parse(storage.get(key)) };
+  return { get, storage, raw: () => storage.get(key), writes: () => writes, snapshot: () => JSON.parse(storage.get(key)) };
 }
 
 function sample(extra = {}) {
@@ -76,4 +88,99 @@ test('selecting a plot and updating crops retains the same focusable controls', 
   assert.equal(buttons[1].textContent, '🌿');
   assert.match(buttons[1].attributes['aria-label'], /plantado/);
   assert.equal(game.snapshot().selected, 1);
+});
+
+test('damaged saves are not replaced by opening the page or ordinary actions', () => {
+  const cases = [
+    '{broken',
+    'null',
+    JSON.stringify(sample({ coins: 2.1 })),
+    JSON.stringify(sample({ day: Number.MAX_SAFE_INTEGER + 1 })),
+    JSON.stringify(sample({ harvest: -1 })),
+    JSON.stringify(sample({ plots: [null, ...sample().plots.slice(1)] })),
+    JSON.stringify(sample({ plots: [{ planted: false, growth: 2, watered: true }, ...sample().plots.slice(1)] }))
+  ];
+  for (const raw of cases) {
+    const game = boot(null, { raw });
+    assert.equal(game.raw(), raw);
+    assert.equal(game.writes(), 0);
+    game.get('plant').onclick();
+    game.get('next').onclick();
+    game.get('reset').onclick();
+    assert.equal(game.raw(), raw);
+    assert.equal(game.writes(), 0);
+    assert.equal(game.get('save-warning').hidden, false);
+  }
+});
+
+test('a damaged save is replaced only after confirmation of a new farm', () => {
+  const game = boot(null, { raw: '{broken', confirmReset: true });
+  assert.equal(game.raw(), '{broken');
+  game.get('reset').onclick();
+  assert.equal(game.snapshot().day, 1);
+  assert.equal(game.snapshot().coins, 20);
+  assert.equal(game.get('save-warning').hidden, true);
+});
+
+test('a failed save leaves stored and visible farm progress unchanged', () => {
+  const saved = sample({ selected: 0 });
+  const game = boot(saved, { failWrite: true });
+  const original = game.raw();
+  game.get('plant').onclick();
+  assert.equal(game.raw(), original);
+  assert.equal(game.get('coins').textContent, '🪙 45 moedas');
+  assert.equal(game.get('farm').children[0].textContent, '🟫');
+  assert.match(game.get('message').textContent, /salvar/i);
+});
+
+test('a stale tab cannot overwrite progress saved in another tab', () => {
+  const storage = new Map([[key, JSON.stringify(sample({ selected: 0 }))]]);
+  const first = boot(null, { storage });
+  const stale = boot(null, { storage });
+  first.get('plant').onclick();
+  const current = first.raw();
+  stale.get('next').onclick();
+  assert.equal(stale.raw(), current);
+  assert.match(stale.get('message').textContent, /recarregue/i);
+});
+
+test('safe integer caps cannot corrupt day, coins or harvest', () => {
+  const game = boot(sample({ day: Number.MAX_SAFE_INTEGER, harvest: Number.MAX_SAFE_INTEGER, selected: 4, coins: Number.MAX_SAFE_INTEGER }));
+  const original = game.raw();
+  game.get('next').onclick();
+  assert.equal(game.raw(), original);
+  const completed = sample({ selected: 4, coins: Number.MAX_SAFE_INTEGER, harvest: Number.MAX_SAFE_INTEGER });
+  completed.plots[4] = { planted: true, watered: false, growth: 2 };
+  const other = boot(completed);
+  other.get('collect').onclick();
+  assert.equal(other.snapshot().coins, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(other.snapshot().plots[4], completed.plots[4]);
+});
+
+test('inaccessible storage never causes an implicit creation or reset', () => {
+  const game = boot(sample(), { failRead: true, confirmReset: true });
+  const previous = game.raw();
+  assert.equal(game.get('save-warning').hidden, false);
+  assert.equal(game.get('plant').disabled, true);
+  game.get('reset').onclick();
+  game.get('next').onclick();
+  assert.equal(game.writes(), 0);
+  assert.equal(game.raw(), previous);
+});
+
+test('crops mature across two watered days and harvest survives reload', () => {
+  const storage = new Map();
+  const game = boot(null, { storage });
+  game.get('plant').onclick();
+  game.get('water').onclick();
+  game.get('next').onclick();
+  game.get('water').onclick();
+  game.get('next').onclick();
+  assert.equal(game.get('farm').children[0].textContent, '🥕');
+  game.get('collect').onclick();
+  const reloaded = boot(null, { storage });
+  assert.equal(reloaded.snapshot().coins, 24);
+  assert.equal(reloaded.snapshot().harvest, 1);
+  assert.equal(reloaded.snapshot().day, 3);
+  assert.equal(reloaded.get('farm').children[0].textContent, '🟫');
 });

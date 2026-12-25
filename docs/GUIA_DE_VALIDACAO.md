@@ -10,7 +10,7 @@ O repositório contém uma implementação principal em **Godot 4.3** em `godot/
 - Testar necessidade de energia e fome em horários de café, almoço e jantar.
 - Conferir interações com cama, geladeira, porta, garagem e áreas da fazenda.
 - Inspecionar artefatos de exportação Windows gerados por GitHub Actions **na branch que será lançada**.
-- Executar `python -m unittest` ou os comandos de teste descritos no README e registrar resultado real.
+- Executar `python -m unittest discover -p 'test_*.py' -v`, `node --test tests/web-save.test.cjs` e o teste [web em navegador descartável](SPEC_FOCO_TERRENOS_WEB.md). Registrar resultados por versão e ambiente; o smoke headless Godot não substitui o jogo interativo no Windows.
 
 ## Matriz de testes manuais
 

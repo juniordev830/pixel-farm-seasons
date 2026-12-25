@@ -8,3 +8,19 @@ Ao selecionar um terreno pelo teclado, a grade deve continuar navegável sem vol
 - Pressionar Tab em seguida foca o terreno seguinte na ordem existente.
 - Plantar, regar, avançar o dia e colher continuam atualizando o estado visual e o salvamento, sem recriar os 16 botões.
 - O formato do salvamento e o jogo Godot não mudam.
+
+## Proteção do progresso local
+
+A renderização não grava automaticamente uma partida. O carregamento verifica os valores inteiros e a estrutura dos 16 terrenos; um valor malformado continua intacto e a interface informa que reiniciar substitui esse valor somente após confirmação. A gravação de um candidato ocorre antes da atualização visual e falhas não alteram o progresso exibido. O controle da seleção antigo é preservado.
+
+A aplicação compara o último valor lido com o atual antes de gravar. Assim, uma aba que detecta uma gravação anterior de outra aba recusa sobrescrevê-la. Esta comparação não garante atomicidade entre duas abas escrevendo simultaneamente; recomenda-se jogar em apenas uma aba ativa. Dados de navegador dependem da origem e podem ser apagados pelo próprio navegador.
+
+Validação:
+
+```sh
+node --check game.js
+node --test tests/web-save.test.cjs
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+Em sessão de teste isolada (origem local sem uma partida pessoal), abra `/tests/web-browser.html`. O teste usa um iframe e dados fictícios, valida recuperação, reinício, ciclo completo de cultivo, foco, recarga e detecção de uma aba desatualizada. Ele recusa iniciar se a origem já contém uma partida; o CI executa o navegador em origem descartável.
