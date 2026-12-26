@@ -271,3 +271,60 @@ test('stale bulk watering cannot replace another tab progress', () => {
   assert.equal(stale.writes(), 0);
   assert.match(stale.get('message').textContent, /recarregue/i);
 });
+
+test('bulk harvest collects only mature crops with one save and preserves selection', () => {
+  const saved = sample({ selected: 4 });
+  saved.plots[0] = saved.plots[1] = { planted: true, watered: false, growth: 2 };
+  saved.plots[2] = { planted: true, watered: false, growth: 0 };
+  const game = boot(saved);
+  game.get('collect-all').onclick();
+  const expected = JSON.parse(JSON.stringify(saved));
+  expected.plots[0] = expected.plots[1] = { planted: false, watered: false, growth: 0 };
+  expected.coins += 12;
+  expected.harvest += 2;
+  assert.deepEqual(game.snapshot(), expected);
+  assert.equal(game.writes(), 1);
+  assert.match(game.get('message').textContent, /2 terrenos/);
+  game.get('collect-all').onclick();
+  assert.equal(game.writes(), 1);
+  assert.match(game.get('message').textContent, /nenhum/i);
+});
+
+test('bulk harvest overflow or storage failure leaves every crop and counter intact', () => {
+  for (const [extra, options] of [
+    [{ coins: Number.MAX_SAFE_INTEGER - 6 }, {}],
+    [{ harvest: Number.MAX_SAFE_INTEGER - 1 }, {}],
+    [{}, { failWrite: true }]
+  ]) {
+    const saved = sample({ selected: 0, ...extra });
+    saved.plots[0] = saved.plots[1] = { planted: true, watered: false, growth: 2 };
+    const game = boot(saved, options);
+    const prior = game.raw();
+    game.get('collect-all').onclick();
+    assert.equal(game.raw(), prior);
+    assert.equal(game.get('farm').children[0].textContent, '🥕');
+    assert.equal(game.get('farm').children[1].textContent, '🥕');
+    assert.equal(game.writes(), options.failWrite ? 1 : 0);
+    assert.match(game.get('message').textContent, /limite|salvar/i);
+  }
+});
+
+test('bulk harvest refuses invalid progress, unavailable storage and stale tabs', () => {
+  for (const options of [{ raw: '{broken' }, { failRead: true }]) {
+    const game = boot(sample(), options);
+    assert.equal(game.get('collect-all').disabled, true);
+    game.get('collect-all').onclick();
+    assert.equal(game.writes(), 0);
+  }
+  const saved = sample({ selected: 0 });
+  saved.plots[0] = { planted: true, watered: false, growth: 2 };
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const active = boot(null, { storage });
+  const stale = boot(null, { storage });
+  active.get('collect').onclick();
+  const current = active.raw();
+  stale.get('collect-all').onclick();
+  assert.equal(stale.raw(), current);
+  assert.equal(stale.writes(), 0);
+  assert.match(stale.get('message').textContent, /recarregue/i);
+});
