@@ -68,7 +68,7 @@ O projeto é procedural e usa meshes low-poly temporários, reduzindo dependênc
 flowchart TD
     subgraph Web["PROTÓTIPO WEB 2D · navegador"]
         UI["index.html · botões, foco e estado da horta"]
-        Game["game.js · cultivo, relógio e moedas"]
+        Game["game.js · cultivo individual/em lote, relógio e moedas"]
         Store[("localStorage · v1")]
         UI -->|"comandos"| Game
         Game -->|"validação e gravação"| Store
@@ -105,6 +105,7 @@ Os três ambientes são independentes. O protótipo web não carrega o save do G
 
 Para jogar em um servidor local, execute `python3 -m http.server 8080 --bind 127.0.0.1` na raiz e abra `http://127.0.0.1:8080/index.html`. Use um navegador com armazenamento local disponível. O protótipo não exige conta nem envia dados ao servidor.
 
+- **Regar todos** aplica água de uma vez aos terrenos plantados e secos que ainda estão crescendo. Não altera a seleção, o dia ou as moedas. A operação usa um único salvamento, e uma repetição sem terrenos elegíveis não grava nada.
 - Cada terreno informa a etapa de crescimento e se precisa de água no nome acessível. Um selo de confirmação identifica terrenos regados sem depender da cor; o painel abaixo da grade detalha o terreno selecionado. Após avançar um dia, o selo desaparece, e a colheita pronta é indicada explicitamente.
 - Se a partida não puder ser lida ou for incompatível, a interface bloqueia ações de jogo e informa a situação sem substituir automaticamente o valor salvo.
 - Reiniciar exige confirmação explícita; uma seleção de terreno ausente em uma partida válida continua sendo reparada sem perder o progresso.

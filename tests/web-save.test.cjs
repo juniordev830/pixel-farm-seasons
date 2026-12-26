@@ -219,3 +219,55 @@ test('a failed watering does not present a falsely watered plot', () => {
   assert.equal(game.get('plot-status').textContent, 'Terreno 1: plantado, 0 de 2 dias, precisa de água');
   assert.doesNotMatch(game.get('farm').children[0].className, /\bwatered\b/);
 });
+
+test('watering all plots applies once to eligible crops and preserves selection', () => {
+  const saved = sample({ selected: 4 });
+  saved.plots[0] = { planted: true, watered: false, growth: 0 };
+  saved.plots[1] = { planted: true, watered: false, growth: 1 };
+  saved.plots[2] = { planted: true, watered: false, growth: 2 };
+  const game = boot(saved);
+  game.get('water-all').onclick();
+  const expected = JSON.parse(JSON.stringify(saved));
+  expected.plots[0].watered = expected.plots[1].watered = true;
+  assert.deepEqual(game.snapshot(), expected);
+  assert.equal(game.writes(), 1);
+  assert.match(game.get('message').textContent, /2 terrenos/);
+  assert.match(game.get('farm').children[0].className, /watered/);
+  game.get('water-all').onclick();
+  assert.equal(game.writes(), 1);
+  assert.match(game.get('message').textContent, /nenhum/i);
+});
+
+test('failed bulk watering does not change any crop or visible state', () => {
+  const saved = sample({ selected: 0 });
+  saved.plots[0] = { planted: true, watered: false, growth: 0 };
+  const game = boot(saved, { failWrite: true });
+  const prior = game.raw();
+  game.get('water-all').onclick();
+  assert.equal(game.raw(), prior);
+  assert.doesNotMatch(game.get('farm').children[0].className, /watered/);
+  assert.match(game.get('message').textContent, /salvar/i);
+});
+
+test('bulk watering is blocked for invalid or unreadable progress', () => {
+  for (const options of [{ raw: '{broken' }, { failRead: true }]) {
+    const game = boot(sample(), options);
+    assert.equal(game.get('water-all').disabled, true);
+    game.get('water-all').onclick();
+    assert.equal(game.writes(), 0);
+  }
+});
+
+test('stale bulk watering cannot replace another tab progress', () => {
+  const saved = sample({ selected: 0 });
+  saved.plots[0] = { planted: true, watered: false, growth: 0 };
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const active = boot(null, { storage });
+  const stale = boot(null, { storage });
+  active.get('next').onclick();
+  const current = active.raw();
+  stale.get('water-all').onclick();
+  assert.equal(stale.raw(), current);
+  assert.equal(stale.writes(), 0);
+  assert.match(stale.get('message').textContent, /recarregue/i);
+});

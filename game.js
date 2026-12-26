@@ -112,7 +112,7 @@ function render() {
     ? "O armazenamento está indisponível. Recarregue antes de jogar."
     : "A partida salva está inválida. Ela foi preservada. Reiniciar substitui o salvamento anterior somente após confirmação.";
   const blocked = damaged || unreadable;
-  for (const id of ["plant", "water", "collect", "next"]) el(id).disabled = blocked;
+  for (const id of ["plant", "water", "water-all", "collect", "next"]) el(id).disabled = blocked;
   el("reset").disabled = unreadable;
   el("season").textContent = names[Math.floor((state.day - 1) / 7) % 4];
   el("day").textContent = "📅 Dia " + state.day;
@@ -148,6 +148,19 @@ el("water").onclick = () => {
   change(candidate => {
     candidate.plots[candidate.selected].watered = true;
     return "Terreno regado! Avance um dia.";
+  });
+};
+const needsWater = p => p.planted && p.growth < 2 && !p.watered;
+el("water-all").onclick = () => {
+  if (damaged || unreadable) return;
+  const count = state.plots.filter(needsWater).length;
+  if (count === 0) return note("Nenhum terreno precisa de água.");
+  change(candidate => {
+    for (const p of candidate.plots) {
+      if (needsWater(p)) p.watered = true;
+    }
+    return count === 1 ? "1 terreno regado! Avance um dia." :
+      count + " terrenos regados! Avance um dia.";
   });
 };
 el("collect").onclick = () => {
