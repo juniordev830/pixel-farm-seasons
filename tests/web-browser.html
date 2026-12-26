@@ -33,7 +33,7 @@
     const doc = frame.contentDocument;
     check(localStorage.getItem(key) === raw, "invalid save overwritten at launch");
     check(!doc.querySelector("#save-warning").hidden, "missing invalid-save warning");
-    check(doc.querySelector("#plant").disabled && doc.querySelector("#water-all").disabled, "invalid-save mutation enabled");
+    check(doc.querySelector("#plant").disabled && doc.querySelector("#water-all").disabled && doc.querySelector("#collect-all").disabled, "invalid-save mutation enabled");
     frame.contentWindow.confirm = () => false;
     click(frame, "reset");
     check(localStorage.getItem(key) === raw, "rejected reset changed save");
@@ -92,8 +92,23 @@
     await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
     check(frame.contentDocument.documentElement.scrollWidth === 1100, "horizontal overflow at 1100px");
     check(frame.contentDocument.querySelector("#water-all").getBoundingClientRect().width > 0, "missing desktop bulk control");
+    click(frame, "next");
+    click(frame, "water-all");
+    click(frame, "next");
+    const collectAll = frame.contentDocument.querySelector("#collect-all");
+    collectAll.focus();
+    collectAll.click();
+    check(frame.contentDocument.activeElement === collectAll, "bulk harvest lost focus");
+    check(save().plots.slice(0, 2).every(p => !p.planted), "bulk harvest crop mismatch");
+    check(save().coins === 32 && save().harvest === 3 && save().day === 5 && save().selected === 1, "bulk harvest counters mismatch");
+    const harvested = localStorage.getItem(key);
+    collectAll.click();
+    check(localStorage.getItem(key) === harvested, "repeat bulk harvest changed save");
+    frame.remove();
+    frame = await openGame();
+    check(save().harvest === 3 && frame.contentDocument.querySelector("#harvest").textContent.includes("3"), "reload lost bulk harvest");
     document.body.dataset.result = "passed";
-    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, rega em lote, foco, recarga e aba desatualizada";
+    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, rega e colheita em lote, foco, recarga e aba desatualizada";
   } catch (error) {
     document.body.dataset.result = "failed";
     document.querySelector("#result").textContent = "FAIL: " + error.message;

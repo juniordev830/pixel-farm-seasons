@@ -112,7 +112,7 @@ function render() {
     ? "O armazenamento está indisponível. Recarregue antes de jogar."
     : "A partida salva está inválida. Ela foi preservada. Reiniciar substitui o salvamento anterior somente após confirmação.";
   const blocked = damaged || unreadable;
-  for (const id of ["plant", "water", "water-all", "collect", "next"]) el(id).disabled = blocked;
+  for (const id of ["plant", "water", "water-all", "collect", "collect-all", "next"]) el(id).disabled = blocked;
   el("reset").disabled = unreadable;
   el("season").textContent = names[Math.floor((state.day - 1) / 7) % 4];
   el("day").textContent = "📅 Dia " + state.day;
@@ -171,6 +171,20 @@ el("collect").onclick = () => {
     candidate.harvest++;
     candidate.plots[candidate.selected] = empty();
     return "Colheita concluída! +6 moedas.";
+  });
+};
+el("collect-all").onclick = () => {
+  if (damaged || unreadable) return;
+  const count = state.plots.filter(p => p.planted && p.growth === 2).length;
+  if (count === 0) return note("Nenhum terreno está pronto para colher.");
+  change(candidate => {
+    for (let i = 0; i < candidate.plots.length; i++) {
+      const p = candidate.plots[i];
+      if (p.planted && p.growth === 2) candidate.plots[i] = empty();
+    }
+    candidate.coins += count * 6;
+    candidate.harvest += count;
+    return (count === 1 ? "1 terreno colhido! " : count + " terrenos colhidos! ") + "+" + count * 6 + " moedas.";
   });
 };
 el("next").onclick = () => {
