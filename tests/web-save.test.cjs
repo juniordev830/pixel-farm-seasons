@@ -328,3 +328,46 @@ test('bulk harvest refuses invalid progress, unavailable storage and stale tabs'
   assert.equal(stale.writes(), 0);
   assert.match(stale.get('message').textContent, /recarregue/i);
 });
+
+test('bulk planting uses only affordable empty plots in order with a single save', () => {
+  const saved = sample({ selected: 4, coins: 5 });
+  saved.plots[0] = { planted: true, watered: false, growth: 2 };
+  const game = boot(saved);
+  game.get('plant-all').onclick();
+  const expected = JSON.parse(JSON.stringify(saved));
+  expected.plots[1] = expected.plots[2] = { planted: true, watered: false, growth: 0 };
+  expected.coins = 1;
+  assert.deepEqual(game.snapshot(), expected);
+  assert.equal(game.writes(), 1);
+  assert.match(game.get('message').textContent, /2 terrenos/);
+  game.get('plant-all').onclick();
+  assert.equal(game.writes(), 1);
+});
+
+test('bulk planting preserves progress on failed writes and invalid saves', () => {
+  for (const options of [{ failWrite: true }, { raw: '{broken' }, { failRead: true }]) {
+    const game = boot(sample({ selected: 0 }), options);
+    const prior = game.raw();
+    game.get('plant-all').onclick();
+    assert.equal(game.raw(), prior);
+    assert.equal(game.get('farm').children[0].textContent, '🟫');
+    assert.equal(game.writes(), options.failWrite ? 1 : 0);
+  }
+});
+
+test('a stale bulk planting cannot replace another tab or plant into full fields', () => {
+  const storage = new Map([[key, JSON.stringify(sample({ selected: 0 }))]]);
+  const active = boot(null, { storage });
+  const stale = boot(null, { storage });
+  active.get('next').onclick();
+  const prior = active.raw();
+  stale.get('plant-all').onclick();
+  assert.equal(stale.raw(), prior);
+  assert.equal(stale.writes(), 0);
+  const full = sample({ selected: 0 });
+  full.plots = full.plots.map(() => ({ planted: true, watered: false, growth: 1 }));
+  const filled = boot(full);
+  filled.get('plant-all').onclick();
+  assert.equal(filled.writes(), 0);
+  assert.match(filled.get('message').textContent, /vazio/i);
+});
