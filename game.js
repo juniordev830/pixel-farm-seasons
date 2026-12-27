@@ -106,6 +106,36 @@ function plotStatus(plot) {
   return "plantado, " + plot.growth + " de 2 dias, " + (plot.watered ? "regado" : "precisa de água");
 }
 
+// A read-only overview explains the next-day outcome of the current watering
+// state. It never changes progress, even if the forecast is displayed repeatedly.
+function renderOverview(blocked) {
+  if (blocked) {
+    el("farm-overview").textContent = "Resumo da horta indisponível.";
+    el("farm-forecast").textContent = "";
+    return;
+  }
+  let emptyCount = 0, dry = 0, watered = 0, ready = 0, tomorrow = 0;
+  for (const plot of state.plots) {
+    if (!plot.planted) emptyCount++;
+    else if (plot.growth === 2) ready++;
+    else if (plot.watered) {
+      watered++;
+      if (plot.growth === 1) tomorrow++;
+    } else dry++;
+  }
+  const count = (n, singular, plural) => n + " " + (n === 1 ? singular : plural);
+  el("farm-overview").textContent = [
+    count(emptyCount, "vazio", "vazios"),
+    count(dry, "precisa de água", "precisam de água"),
+    count(watered, "regado", "regados"),
+    count(ready, "pronto", "prontos")
+  ].join(" · ");
+  el("farm-forecast").textContent = state.day === Number.MAX_SAFE_INTEGER
+    ? "Limite de dias atingido."
+    : "No próximo dia: " + count(tomorrow, "ficará pronto", "ficarão prontos") +
+      " · " + count(dry, "não crescerá", "não crescerão") + " por falta de água.";
+}
+
 function render() {
   el("save-warning").hidden = !damaged && !unreadable;
   el("save-warning").textContent = unreadable
@@ -121,6 +151,7 @@ function render() {
   el("harvest").textContent = "🧺 Colheitas: " + state.harvest;
   el("plot-status").textContent = blocked ? "Progresso indisponível." :
     "Terreno " + (state.selected + 1) + ": " + plotStatus(state.plots[state.selected]);
+  renderOverview(blocked);
   state.plots.forEach((plot, i) => {
     const button = plotButtons[i];
     const selected = i === state.selected;

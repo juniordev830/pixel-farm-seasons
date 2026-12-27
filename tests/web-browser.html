@@ -47,6 +47,8 @@
     plot.click();
     check(plot === buttons(frame)[4] && doc.activeElement === plot, "plot focus lost");
     click(frame, "plant");
+    check(doc.querySelector("#farm-overview").textContent.includes("1 precisa de água"), "missing dry count");
+    check(doc.querySelector("#farm-forecast").textContent.includes("1 não crescerá"), "missing next-day forecast");
     check(doc.querySelector("#plot-status").textContent.includes("precisa de água"), "missing dry plot detail");
     click(frame, "water");
     check(plot.classList.contains("watered"), "missing visual watered badge");
@@ -56,7 +58,9 @@
     click(frame, "next");
     check(!plot.classList.contains("watered"), "watered badge remained next day");
     click(frame, "water");
+    check(doc.querySelector("#farm-forecast").textContent.includes("1 ficará pronto"), "missing maturity forecast");
     click(frame, "next");
+    check(doc.querySelector("#farm-overview").textContent.includes("1 pronto"), "overview did not reflect maturity");
     check(doc.querySelector("#plot-status").textContent.includes("pronto para colher"), "missing ready state");
     click(frame, "collect");
     check(save().day === 3 && save().coins === 24 && save().harvest === 1, "farm flow mismatch");
@@ -120,7 +124,7 @@
     frame = await openGame();
     check(save().plots.every(p => p.planted) && frame.contentDocument.querySelector("#coins").textContent.includes("0 moedas"), "reload lost bulk planting");
     document.body.dataset.result = "passed";
-    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, plantio, rega e colheita em lote, foco, recarga e aba desatualizada";
+    document.querySelector("#result").textContent = "PASS: recuperação, previsão da horta, ciclo de cultivo, plantio, rega e colheita em lote, foco, recarga e aba desatualizada";
   } catch (error) {
     document.body.dataset.result = "failed";
     document.querySelector("#result").textContent = "FAIL: " + error.message;

@@ -147,6 +147,7 @@ test('a stale tab cannot overwrite progress saved in another tab', () => {
 test('safe integer caps cannot corrupt day, coins or harvest', () => {
   const game = boot(sample({ day: Number.MAX_SAFE_INTEGER, harvest: Number.MAX_SAFE_INTEGER, selected: 4, coins: Number.MAX_SAFE_INTEGER }));
   const original = game.raw();
+  assert.match(game.get('farm-forecast').textContent, /Limite de dias/);
   game.get('next').onclick();
   assert.equal(game.raw(), original);
   const completed = sample({ selected: 4, coins: Number.MAX_SAFE_INTEGER, harvest: Number.MAX_SAFE_INTEGER });
@@ -370,4 +371,37 @@ test('a stale bulk planting cannot replace another tab or plant into full fields
   filled.get('plant-all').onclick();
   assert.equal(filled.writes(), 0);
   assert.match(filled.get('message').textContent, /vazio/i);
+});
+
+test('farm overview forecasts tomorrow without saving or changing the selection', () => {
+  const saved = sample({ selected: 4 });
+  saved.plots[0] = { planted: true, watered: false, growth: 1 };
+  saved.plots[1] = { planted: true, watered: true, growth: 0 };
+  saved.plots[2] = { planted: true, watered: false, growth: 2 };
+  const game = boot(saved);
+  assert.match(game.get('farm-overview').textContent, /12 vazios · 1 precisa de água · 2 regados · 1 pronto/);
+  assert.match(game.get('farm-forecast').textContent, /1 ficará pronto · 1 não crescerá/);
+  assert.equal(game.writes(), 0);
+  game.get('water-all').onclick();
+  assert.match(game.get('farm-forecast').textContent, /2 ficarão prontos · 0 não crescerão/);
+  game.get('next').onclick();
+  assert.match(game.get('farm-overview').textContent, /12 vazios · 1 precisa de água · 0 regados · 3 prontos/);
+  assert.equal(game.snapshot().selected, 4);
+  assert.equal(game.writes(), 2);
+});
+
+test('overview does not imply progress on failed saves or inaccessible storage', () => {
+  const saved = sample({ selected: 0 });
+  const game = boot(saved, { failWrite: true });
+  const before = game.get('farm-overview').textContent;
+  const forecast = game.get('farm-forecast').textContent;
+  game.get('plant-all').onclick();
+  assert.equal(game.get('farm-overview').textContent, before);
+  assert.equal(game.get('farm-forecast').textContent, forecast);
+  for (const options of [{raw: '{broken'}, {failRead:true}]) {
+    const blocked = boot(saved, options);
+    assert.match(blocked.get('farm-overview').textContent, /indisponível/);
+    assert.equal(blocked.get('farm-forecast').textContent, '');
+    assert.equal(blocked.writes(), 0);
+  }
 });
