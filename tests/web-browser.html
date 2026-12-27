@@ -33,7 +33,7 @@
     const doc = frame.contentDocument;
     check(localStorage.getItem(key) === raw, "invalid save overwritten at launch");
     check(!doc.querySelector("#save-warning").hidden, "missing invalid-save warning");
-    check(doc.querySelector("#plant").disabled && doc.querySelector("#water-all").disabled && doc.querySelector("#collect-all").disabled, "invalid-save mutation enabled");
+    check(doc.querySelector("#plant").disabled && doc.querySelector("#plant-all").disabled && doc.querySelector("#water-all").disabled && doc.querySelector("#collect-all").disabled, "invalid-save mutation enabled");
     frame.contentWindow.confirm = () => false;
     click(frame, "reset");
     check(localStorage.getItem(key) === raw, "rejected reset changed save");
@@ -107,8 +107,20 @@
     frame.remove();
     frame = await openGame();
     check(save().harvest === 3 && frame.contentDocument.querySelector("#harvest").textContent.includes("3"), "reload lost bulk harvest");
+    const plantAll = frame.contentDocument.querySelector("#plant-all");
+    plantAll.focus();
+    plantAll.click();
+    check(frame.contentDocument.activeElement === plantAll, "bulk planting lost focus");
+    check(save().plots.every(p => p.planted && p.growth === 0 && !p.watered), "bulk planting crop mismatch");
+    check(save().coins === 0 && save().selected === 1 && save().day === 5 && save().harvest === 3, "bulk planting counters mismatch");
+    const planted = localStorage.getItem(key);
+    plantAll.click();
+    check(localStorage.getItem(key) === planted, "repeat bulk planting changed save");
+    frame.remove();
+    frame = await openGame();
+    check(save().plots.every(p => p.planted) && frame.contentDocument.querySelector("#coins").textContent.includes("0 moedas"), "reload lost bulk planting");
     document.body.dataset.result = "passed";
-    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, rega e colheita em lote, foco, recarga e aba desatualizada";
+    document.querySelector("#result").textContent = "PASS: recuperação, ciclo de cultivo, plantio, rega e colheita em lote, foco, recarga e aba desatualizada";
   } catch (error) {
     document.body.dataset.result = "failed";
     document.querySelector("#result").textContent = "FAIL: " + error.message;

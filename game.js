@@ -112,7 +112,7 @@ function render() {
     ? "O armazenamento está indisponível. Recarregue antes de jogar."
     : "A partida salva está inválida. Ela foi preservada. Reiniciar substitui o salvamento anterior somente após confirmação.";
   const blocked = damaged || unreadable;
-  for (const id of ["plant", "water", "water-all", "collect", "collect-all", "next"]) el(id).disabled = blocked;
+  for (const id of ["plant", "plant-all", "water", "water-all", "collect", "collect-all", "next"]) el(id).disabled = blocked;
   el("reset").disabled = unreadable;
   el("season").textContent = names[Math.floor((state.day - 1) / 7) % 4];
   el("day").textContent = "📅 Dia " + state.day;
@@ -139,6 +139,21 @@ el("plant").onclick = () => {
     candidate.coins -= 2;
     candidate.plots[candidate.selected] = { planted: true, growth: 0, watered: false };
     return "Semente plantada! Regue para crescer.";
+  });
+};
+el("plant-all").onclick = () => {
+  if (damaged || unreadable) return;
+  const slots = state.plots.map((p, i) => p.planted ? -1 : i).filter(i => i !== -1);
+  if (slots.length === 0) return note("Nenhum terreno vazio.");
+  const count = Math.min(slots.length, Math.floor(state.coins / 2));
+  if (count === 0) return note("Você precisa de 2 moedas para plantar.");
+  change(candidate => {
+    for (const i of slots.slice(0, count)) {
+      candidate.plots[i] = { planted: true, growth: 0, watered: false };
+    }
+    candidate.coins -= count * 2;
+    return (count === 1 ? "1 terreno plantado!" : count + " terrenos plantados!") +
+      " -" + count * 2 + " moedas. Regue para crescer.";
   });
 };
 el("water").onclick = () => {
